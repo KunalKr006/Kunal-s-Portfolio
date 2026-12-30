@@ -1,0 +1,19 @@
+{
+  "name": "kunal-portfolio",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "server",
+    "public-site",
+    "admin-site"
+  ],
+  "scripts": {
+    "build": "npm run build -w public-site && npm run build -w admin-site",
+    "start": "npm start -w server",
+    "dev": "concurrently -k -n server,public,admin \"npm run dev -w server\" \"npm run dev -w public-site\" \"npm run dev -w admin-site\"",
+    "test": "npm test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
