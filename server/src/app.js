@@ -36,9 +36,11 @@ function base({ production, connect = [] }) {
 function finish(app, dist, media) {
   if (media) app.use('/media', express.static(media, { maxAge: '1h', fallthrough: false }));
   app.use('/api', (q, r) => r.status(404).json({ error: 'Not found' }));
+  if (dist) {   // on Vercel there is none: Vercel serves the pages itself
   app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y', fallthrough: false }));
   app.use(express.static(dist));
   app.use((q, r) => fs.existsSync(path.join(dist, 'index.html')) ? r.sendFile(path.join(dist, 'index.html')) : r.status(503).send('Run "npm run build" first.'));
+  }
   app.use((e, q, r, next) => {
     const invalid = e.name === 'ValidationError', status = e.status || (invalid ? 400 : 500);
     if (status >= 500) console.error(e);
@@ -53,7 +55,7 @@ export function publicApp({ store, dist, media, production = false }) {
   const app = base({ production });
   app.get('/api/site', async (q, r) => {
     const [items, s] = await Promise.all([store.items(), store.settings()]);
-    r.set('Cache-Control', 'public, max-age=30').json({ settings: settingsForWeb(s), sections: Object.fromEntries(SECTIONS.map(k => [k, items.filter(x => x.section === k && showable(x)).map(forWeb)])) });
+    r.set('Cache-Control', 'public, max-age=30, s-maxage=30, stale-while-revalidate=60').json({ settings: settingsForWeb(s), sections: Object.fromEntries(SECTIONS.map(k => [k, items.filter(x => x.section === k && showable(x)).map(forWeb)])) });
   });
   return finish(app, dist, media);
 }
@@ -73,7 +75,9 @@ export function adminApp({ store, cloud, dist, media, production = false, practi
   api.use(express.json({ limit: '100kb' }));
 
   /* ---- signing in ---- */
-  const slow = rateLimit({ windowMs: 15 * 60e3, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many tries. Wait 15 minutes and try again.' } });
+  const WINDOW = 15 * 60e3, who = k => sha('try ' + k);
+  const tries = store.addTry && { increment: async k => { const t = await store.addTry(who(k), WINDOW); return { totalHits: t.hits, resetTime: t.expires }; }, decrement: k => store.removeTry(who(k)), resetKey: k => store.clearTries(who(k)) };
+  const slow = rateLimit({ ...(tries && { store: tries }), windowMs: WINDOW, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many tries. Wait 15 minutes and try again.' } });
   const token = q => (q.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1) || '';
   const signedIn = async q => { const t = token(q); return !!t && !!await store.session(sha(t)); };
   const cookie = (r, t, maxAge) => r.cookie(COOKIE, t, { httpOnly: true, sameSite: 'strict', secure: production, maxAge, path: '/' });

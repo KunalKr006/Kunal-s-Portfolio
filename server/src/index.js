@@ -1,16 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import dotenv from 'dotenv';
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-dotenv.config({ path: path.join(root, '.env'), quiet: true });
+import { root, problem } from './config.js';
 
-// Copying from Cloudinary or Atlas often brings the name, quotes or spaces along. Clean that up.
-for (const k of ['MONGODB_URI', 'CLOUDINARY_URL']) if (process.env[k]) process.env[k] = process.env[k].trim().replace(new RegExp(`^(${k}\\s*=\\s*)+`), '').replace(/^["']|["']$/g, '');
-const stop = m => { console.error('\n' + m + '\n'); process.exit(1); };
-if (process.env.CLOUDINARY_URL && !/^cloudinary:\/\/[^:<>]+:[^@<>]+@[^<>]+$/.test(process.env.CLOUDINARY_URL)) stop('CLOUDINARY_URL in server/.env is not right. It should look like cloudinary://KEY:SECRET@CLOUDNAME');
-if (process.env.MONGODB_URI && !/^mongodb(\+srv)?:\/\/[^<>]+$/.test(process.env.MONGODB_URI)) stop('MONGODB_URI in server/.env is not right. It should start with mongodb+srv:// and have your real database password in it.');
-if (!process.env.CLOUDINARY_URL) delete process.env.CLOUDINARY_URL;
+if (problem) { console.error('\nIn server/.env: ' + problem + '\n'); process.exit(1); }
 const practice = !process.env.MONGODB_URI;
 if (practice && process.env.NODE_ENV === 'production') { console.error('MONGODB_URI is missing.'); process.exit(1); }
 // Loaded after .env, because Cloudinary reads its key at that moment.

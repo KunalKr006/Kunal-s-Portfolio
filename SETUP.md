@@ -47,5 +47,14 @@ Export big videos at 1080p before uploading.
 
 - `npm run dev` runs everything with live reload (public 5173, admin 5174). `npm test` runs the server tests.
 - Run `npm run build` after changing code.
-- Online, run the server twice: `SITE=public` and `SITE=admin`, both with `NODE_ENV=production`, `TRUST_PROXY=1`,
-  `MONGODB_URI` and `CLOUDINARY_URL`. Create the admin password on your own computer first.
+- Any normal server: run it twice, with `SITE=public` and `SITE=admin`, both with `NODE_ENV=production`, `TRUST_PROXY=1`,
+  `MONGODB_URI` and `CLOUDINARY_URL`.
+
+## Online with Vercel
+
+Make two Vercel projects from the same GitHub repository. Leave Root Directory and the build settings as they are
+(`vercel.json` sets them). Give each project three environment variables: `SITE` (`public` or `admin`), `MONGODB_URI`
+and `CLOUDINARY_URL`. In Atlas, Network Access must allow Vercel (`0.0.0.0/0`).
+
+First, on your own computer: create the admin password and press "Move to Cloudinary".
+Every `git push` updates both websites.

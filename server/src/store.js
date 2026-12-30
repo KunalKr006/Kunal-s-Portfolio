@@ -27,12 +27,14 @@ const Settings = mongoose.model('Settings', new mongoose.Schema({
 const Admin = mongoose.model('Admin', new mongoose.Schema({ _id: { type: String, default: 'admin' }, hash: String, salt: String }));
 const Session = mongoose.model('Session', new mongoose.Schema({ _id: String, expires: { type: Date, index: { expireAfterSeconds: 0 } } }));
 
+const Tries = mongoose.model('Tries', new mongoose.Schema({ _id: String, hits: Number, expires: { type: Date, index: { expireAfterSeconds: 0 } } }));
+
 const plain = d => { if (!d) return null; const { _id, __v, createdAt, updatedAt, ...r } = d; return { id: String(_id), ...r }; };
 
 export async function connect(uri) {
   const named = /^mongodb(?:\+srv)?:\/\/[^/]+\/[^?]+/.test(uri);   // no name in the address? use "portfolio"
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000, ...(!named && { dbName: 'portfolio' }) });
-  await Promise.all([Item.init(), Admin.init(), Session.init()]);
+  await Promise.all([Item.init(), Admin.init(), Session.init(), Tries.init()]);
   if (!await Settings.exists({ _id: 'site' })) {   // first start: fill in the current website
     if (!await Item.exists({})) await Item.insertMany(Object.entries(seed.items).flatMap(([section, list]) => list.map((x, order) => ({ ...x, section, order }))));
     await Settings.create({ _id: 'site', ...seed.settings });
@@ -59,4 +61,11 @@ export const store = {
   session: id => Session.findOne({ _id: id, expires: { $gt: new Date() } }).lean(),
   removeSession: id => Session.deleteOne({ _id: id }),
   clearSessions: () => Session.deleteMany({}),
+  // Failed sign-ins are counted here, because online several copies of the server can run at once.
+  addTry: async (id, ms) => {
+    const now = new Date(), live = { $gt: ['$expires', now] };
+    return Tries.collection.findOneAndUpdate({ _id: id }, [{ $set: { hits: { $cond: [live, { $add: ['$hits', 1] }, 1] }, expires: { $cond: [live, '$expires', new Date(+now + ms)] } } }], { upsert: true, returnDocument: 'after' });
+  },
+  removeTry: id => Tries.updateOne({ _id: id, hits: { $gt: 0 } }, { $inc: { hits: -1 } }),
+  clearTries: id => Tries.deleteOne({ _id: id }),
 };

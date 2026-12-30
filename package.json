@@ -2,6 +2,7 @@
   "name": "kunal-portfolio",
   "private": true,
   "type": "module",
+  "engines": { "node": "22.x" },
   "workspaces": [
     "server",
     "public-site",
